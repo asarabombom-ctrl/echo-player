@@ -387,11 +387,11 @@ async function keySearch(q){const r=await fetch(`https://www.googleapis.com/yout
 const okLen=id=>{const l=tr(id).len;return!l||(l>=50&&l<=1200)};
 
 /* ---------- поиск ---------- */
-let results=[],searching=false,lastQ='',smode='songs',sfail=false;
+let results=[],searching=false,lastQ='',smode='videos',sfail=false;
 async function search(q){lastQ=q;searching=true;sfail=false;if(view!=='search'){view='search';openPl=null}render();
  let r=[];
  if(S.key){try{r=await keySearch(q)}catch(e){toast('Ключ не сработал, ищу через бесплатные зеркала')}}
- if(!r.length){try{r=await srcSearch(q,smode);if(!r.length&&smode==='songs')r=await srcSearch(q,'videos')}catch(e){sfail=true}}
+ if(!r.length){try{r=await srcSearch(q,smode)}catch(e){if(smode==='songs'){try{r=await srcSearch(q,'videos')}catch(e2){sfail=true}}else sfail=true}}
  if(lastQ!==q)return;results=r;searching=false;save();render()}
 function keyCard(){return`<details class="set" style="margin-bottom:16px"${sfail?' open':''}><summary style="cursor:pointer;font-weight:700">Чтобы поиск работал всегда, добавь бесплатный ключ YouTube (5 минут)</summary>
 <ol style="margin:8px 0;padding-left:20px;line-height:1.6"><li>Открой <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener" style="color:var(--ac)">страницу YouTube Data API v3</a> и войди своим Google-аккаунтом.</li><li>Если попросит, создай проект: любое имя, «Создать».</li><li>Нажми «Включить».</li><li>Слева «Учётные данные» → сверху «Создать учётные данные» → «Ключ API».</li><li>Скопируй ключ (начинается на AIza) и вставь сюда.</li></ol>
@@ -441,7 +441,7 @@ function render(){renderNav();const m=$('#main');let h='';
   (up?`<div class="hrow"><button class="btn sm" data-do="playall">${I('play')}Играть с начала</button><button class="btn ghost sm" data-do="savequeue">${I('plus')}Сохранить как плейлист</button><button class="btn ghost sm" data-do="clearq">${I('x')}Очистить</button></div>`+rows(S.queue,'queue'):
   empty('Вставь ссылку сверху','Подходят ссылки на видео, Shorts, YouTube Music и целые плейлисты. Можно сразу несколько ссылок через пробел.'))}
  else if(view==='search'){h=`<h1>Поиск</h1><form class="add" id="sf" style="margin:14px 0 12px"><input id="sq" type="search" placeholder="Артист, трек, альбом" value="${esc(lastQ)}" aria-label="Поиск"><button class="btn" type="submit">Найти</button></form>`+
-  `<div class="chips" style="margin-bottom:16px">${[['songs','Песни'],['videos','Все видео']].map(([v,t])=>`<button class="chip" data-smode="${v}" aria-pressed="${smode===v}">${t}</button>`).join('')}</div>`+
+  `<div class="chips" style="margin-bottom:16px">${[['videos','Клипы и видео'],['songs','Песни YouTube Music']].map(([v,t])=>`<button class="chip" data-smode="${v}" aria-pressed="${smode===v}">${t}</button>`).join('')}</div>`+
   (!S.key&&!searching?keyCard():'')+(searching?'<p class="sub">Ищу…</p>':results.length?`<div class="hrow"><button class="btn ghost sm" data-do="playres">${I('play')}Слушать все результаты</button></div>`+rows(results,'search'):
   sfail?empty('Без ключа поиск сейчас не работает','Бесплатные зеркала YouTube сейчас не отвечают. Добавь ключ выше, это 5 минут, или вставь ссылку с YouTube.')+(lastQ?`<p style="margin-top:16px"><a class="btn ghost" href="https://www.youtube.com/results?search_query=${encodeURIComponent(lastQ)}" target="_blank" rel="noopener">Открыть «${esc(lastQ)}» на YouTube</a></p>`:''):
   lastQ?empty('Ничего не нашлось','Попробуй другие слова.'):`<h2>Что послушать</h2><div class="chips">${GENRES.map(g=>`<button class="chip" data-q="${esc(g)}">${esc(g)}</button>`).join('')}</div>`)}
