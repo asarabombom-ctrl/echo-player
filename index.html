@@ -297,15 +297,16 @@ function refreshTitles(id){document.querySelectorAll('.row').forEach(r=>{if(r.da
 const thumb=(id,q='mqdefault')=>`https://i.ytimg.com/vi/${encodeURIComponent(id)}/${q}.jpg`;
 
 /* ---------- плеер ---------- */
-let player=null,ready=false,pending=null,playing=false;
+let player=null,ready=false,pending=null,playing=false,errRun=0;
 let ytReadyRes;const ytReady=new Promise(r=>ytReadyRes=r);
 window.onYouTubeIframeAPIReady=()=>{ytReadyRes();
  player=new YT.Player('yt',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,modestbranding:1,origin:location.origin},
   events:{onReady:()=>{ready=true;applyVol();const id=pending||S.queue[S.qi];if(id){pending?player.loadVideoById(id):player.cueVideoById(id)}pending=null},
-   onStateChange:e=>{const st=e.data;setPlaying(st===1||st===3);
+   onStateChange:e=>{const st=e.data;setPlaying(st===1||st===3);if(st===1)errRun=0;
     if(st===1){const id=S.queue[S.qi],d=player.getVideoData?.();if(id&&d&&d.title&&!/^https?:/.test(d.title)&&!tr(id).title)setMeta(id,d.title,d.author)}
     if(st===0)next(true)},
-   onError:e=>{const msg={2:'Плохая ссылка',5:'Ошибка плеера',100:'Видео удалено или скрыто',101:'Автор запретил встраивание этого видео',150:'Автор запретил встраивание этого видео',153:'YouTube не принял страницу: открой плеер через START.bat'}[e.data]||'Ошибка видео';
+   onError:e=>{errRun++;const msg={2:'Плохая ссылка',5:'Ошибка плеера',100:'Видео удалено или скрыто',101:'YouTube не даёт играть это видео на сторонних сайтах',150:'YouTube не даёт играть это видео на сторонних сайтах',153:'YouTube не принял страницу: открой плеер через START.bat'}[e.data]||'Ошибка видео';
+    if(errRun>=6){toast('YouTube подряд не отдаёт видео. Подожди пару минут или обнови страницу');errRun=0;return}
     toast(msg+(S.queue.length>1?', переключаю':''));if(S.queue.length>1&&e.data!==153)setTimeout(()=>next(true),1500)}}});
 };
 function loadAPI(){const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{$('#ytph').textContent='Не получилось загрузить плеер YouTube. Проверь интернет.'};document.body.append(s)}
