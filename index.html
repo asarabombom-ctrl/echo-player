@@ -296,7 +296,8 @@ const thumb=(id,q='mqdefault')=>`https://i.ytimg.com/vi/${encodeURIComponent(id)
 
 /* ---------- плеер ---------- */
 let player=null,ready=false,pending=null,playing=false;
-window.onYouTubeIframeAPIReady=()=>{
+let ytReadyRes;const ytReady=new Promise(r=>ytReadyRes=r);
+window.onYouTubeIframeAPIReady=()=>{ytReadyRes();
  player=new YT.Player('yt',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,modestbranding:1,origin:location.origin},
   events:{onReady:()=>{ready=true;applyVol();const id=pending||S.queue[S.qi];if(id){pending?player.loadVideoById(id):player.cueVideoById(id)}pending=null},
    onStateChange:e=>{const st=e.data;setPlaying(st===1||st===3);
@@ -338,7 +339,7 @@ async function apiList(list){let ids=[],tok='';for(let p=0;p<4;p++){
  return ids}
 let helper=null;
 let helperChain=Promise.resolve();
-function playerList(list){const p=helperChain.then(()=>_playerList(list));helperChain=p.catch(()=>{});return p}
+function playerList(list){const p=helperChain.then(()=>Promise.race([ytReady,new Promise(r=>setTimeout(r,12000))])).then(()=>_playerList(list));helperChain=p.catch(()=>{});return p}
 function _playerList(list){return new Promise(res=>{if(!window.YT?.Player)return res([]);
  let done=false,poll;const fin=ids=>{if(done)return;done=true;clearInterval(poll);clearTimeout(to);try{helper?.destroy()}catch(e){}helper=null;$('#helper').innerHTML='<div id="helperyt"></div>';res(ids||[])};
  const to=setTimeout(()=>fin([]),9000);
