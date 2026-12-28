@@ -405,11 +405,11 @@ async function related(id){const t=tr(id);if(t.rel&&Date.now()-t.relAt<864e5)ret
  if(r.length<3){try{r=await srcRelated(id)}catch(e){if(S.key&&t.author){try{r=await keySearch(t.author)}catch(e2){}}}}
  r=r.filter(x=>x!==id).slice(0,30);dbg('related',id,r.length);if(r.length){t.rel=r;t.relAt=Date.now();save()}return r}
 async function buildRecs(force){if(recBusy||(!force&&recAt&&Date.now()-recAt<6e5))return;
- const pool=[...S.likes.slice(0,12),...S.history.slice(0,12)];const seeds=[...new Set(pool)].sort(()=>Math.random()-.5).slice(0,5);
+ const mix=a=>[...a].sort(()=>Math.random()-.5);const seeds=[...new Set([...mix(S.likes.slice(0,12)),...mix(S.history.slice(0,12)),S.queue[S.qi],...S.queue.slice(0,20)].filter(Boolean))];
  if(!seeds.length){recs=[];return}
  recBusy=true;recFail=false;if(view==='foryou')render();
  const score=new Map(),recent=new Set(S.history.slice(0,25));
- for(const seed of seeds.slice(0,4)){const list=await related(seed).catch(()=>[]);
+ let tried=0;for(const seed of seeds){if(tried>=7||recs.length>=25)break;tried++;const list=await related(seed).catch(()=>[]);
   list.forEach((id,i)=>{if(S.likes.includes(id)||recent.has(id)||!okLen(id))return;score.set(id,(score.get(id)||0)+1+(30-i)/60)});
   recs=[...score.entries()].sort((a,b)=>b[1]-a[1]+(Math.random()-.5)*.5).map(x=>x[0]).slice(0,40);if(view==='foryou'&&recs.length)render()}
  recFail=!recs.length;recAt=Date.now();recBusy=false;if(view==='foryou')render()}
