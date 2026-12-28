@@ -227,6 +227,8 @@ dialog .hrow{justify-content:flex-end;margin:16px 0 0}
 <script>
 {
 const $=s=>document.querySelector(s);
+const DBG=/debug/.test(location.search);function dbg(...a){if(!DBG)return;let e=document.getElementById('dbg');if(!e){e=document.createElement('pre');e.id='dbg';e.style.cssText='position:fixed;left:0;top:0;z-index:99;max-height:40vh;overflow:auto;background:#000;color:#0f0;font:12px monospace;margin:0;padding:6px;max-width:60vw';document.body.append(e)}e.textContent+=a.join(' ')+'\n'}
+addEventListener('error',e=>dbg('ERR',e.message,e.lineno));addEventListener('unhandledrejection',e=>dbg('REJ',String(e.reason)));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P={
  play:'M8 5v14l11-7z',pause:'M6 5h4v14H6zM14 5h4v14h-4z',next:'M6 18l8.5-6L6 6v12zM16 6h2v12h-2z',prev:'M6 6h2v12H6zm3.5 6l8.5 6V6z',
@@ -340,12 +342,12 @@ async function apiList(list){let ids=[],tok='';for(let p=0;p<4;p++){
 let helper=null;
 let helperChain=Promise.resolve();
 function playerList(list){const p=helperChain.then(()=>Promise.race([ytReady,new Promise(r=>setTimeout(r,12000))])).then(()=>_playerList(list));helperChain=p.catch(()=>{});return p}
-function _playerList(list){return new Promise(res=>{if(!window.YT?.Player)return res([]);
- let done=false,poll;const fin=ids=>{if(done)return;done=true;clearInterval(poll);clearTimeout(to);try{helper?.destroy()}catch(e){}helper=null;$('#helper').innerHTML='<div id="helperyt"></div>';res(ids||[])};
+function _playerList(list){return new Promise(res=>{dbg('pl start',list,!!window.YT?.Player);if(!window.YT?.Player)return res([]);
+ let done=false,poll;const fin=ids=>{if(done)return;dbg('pl fin',list,(ids||[]).length);done=true;clearInterval(poll);clearTimeout(to);try{helper?.destroy()}catch(e){}helper=null;$('#helper').innerHTML='<div id="helperyt"></div>';res(ids||[])};
  const to=setTimeout(()=>fin([]),9000);
  helper=new YT.Player('helperyt',{width:200,height:200,playerVars:{origin:location.origin,autoplay:0},events:{
   onReady:()=>{helper.cuePlaylist({list,listType:'playlist'});poll=setInterval(()=>{const l=helper?.getPlaylist?.();if(l&&l.length)fin([...l])},250)},
-  onError:()=>fin([])}})})}
+  onError:e=>{dbg('pl err',list,e.data);fin([])}}})})}
 async function importList(list,mode){toast('Загружаю плейлист…');let ids=[];
  if(S.key){try{ids=await apiList(list)}catch(e){}}
  if(!ids.length)ids=await playerList(list);
@@ -401,8 +403,8 @@ let recs=[],recBusy=false,recFail=false,recAt=0;
 async function related(id){const t=tr(id);if(t.rel&&Date.now()-t.relAt<864e5)return t.rel;
  let r=(await playerList('RD'+id).catch(()=>[])).filter(x=>/^[\w-]{11}$/.test(x));
  if(r.length<3){try{r=await srcRelated(id)}catch(e){if(S.key&&t.author){try{r=await keySearch(t.author)}catch(e2){}}}}
- r=r.filter(x=>x!==id).slice(0,30);if(r.length){t.rel=r;t.relAt=Date.now();save()}return r}
-async function buildRecs(force){if(recBusy||(!force&&recs.length&&Date.now()-recAt<6e5))return;
+ r=r.filter(x=>x!==id).slice(0,30);dbg('related',id,r.length);if(r.length){t.rel=r;t.relAt=Date.now();save()}return r}
+async function buildRecs(force){if(recBusy||(!force&&recAt&&Date.now()-recAt<6e5))return;
  const pool=[...S.likes.slice(0,12),...S.history.slice(0,12)];const seeds=[...new Set(pool)].sort(()=>Math.random()-.5).slice(0,5);
  if(!seeds.length){recs=[];return}
  recBusy=true;recFail=false;if(view==='foryou')render();
