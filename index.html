@@ -283,12 +283,12 @@ const PRESETS=[
  {id:'sakura',name:'Сакура',bg:'#fbe8ee',bg2:'#f1b3c8',accent:'#c2185b'}
 ];
 const FONTS={'Manrope':'400;600;800','Rubik':'400;600;800','Unbounded':'400;600;800','Montserrat Alternates':'400;600;800','Comfortaa':'400;700','JetBrains Mono':'400;600;800','Russo One':'400'};
-const DEF={v:2,preset:'eye',bg:'#0a0101',bg2:'#3a0508',accent:'#ff2a3d',bgType:'eye',blur:26,glass:30,imgB:70,font:'Manrope',density:'normal',radius:22,viz:'bars',vizPower:70,video:'normal',cover:'video',anim:true};
+const DEF={v:3,preset:'eye',bg:'#0a0101',bg2:'#3a0508',accent:'#ff2a3d',bgType:'eye',blur:9,glass:16,imgB:70,font:'Manrope',density:'normal',radius:22,viz:'bars',vizPower:70,video:'normal',cover:'video',anim:true};
 
 function load(){let d={};try{d=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
  return{tracks:d.tracks||{},queue:d.queue||[],qi:d.qi??-1,likes:d.likes||[],playlists:d.playlists||[],history:d.history||[],set:{...DEF,...(d.set||{})},key:d.key||'',vol:d.vol??80,muted:!!d.muted,shuffle:!!d.shuffle,repeat:d.repeat||'off',auto:d.auto??true}}
 let S=load();
-if((S.set.v||0)<2){Object.assign(S.set,{v:2,preset:'eye',bg:'#0a0101',bg2:'#3a0508',accent:'#ff2a3d',bgType:'eye',blur:26,glass:30,radius:22})}
+if((S.set.v||0)<3){Object.assign(S.set,{v:3,preset:'eye',bg:'#0a0101',bg2:'#3a0508',accent:'#ff2a3d',bgType:'eye',blur:9,glass:16,radius:22})}
 let saveT;
 const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Не получилось сохранить: память браузера заполнена')}},200)};
 
