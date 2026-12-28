@@ -94,7 +94,7 @@ ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;ga
 .chip{padding:8px 14px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);font-weight:600;font-size:14px;min-height:38px}
 .chip[aria-pressed=true]{background:var(--ac);color:var(--aci)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
-.card{padding:12px;border-radius:var(--r);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);text-align:left;display:flex;flex-direction:column;gap:10px}
+.card{padding:12px;border-radius:var(--r);background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);text-align:left;display:flex;flex-direction:column;gap:10px}
 .card:hover{background:rgba(var(--ln),.09)}
 .mosaic{aspect-ratio:1;border-radius:calc(var(--r) - 4px);overflow:hidden;display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(135deg,var(--ac),var(--bg2))}
 .mosaic img{width:100%;height:100%;object-fit:cover}
@@ -140,7 +140,8 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;bac
 
 /* style view */
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
-.set{padding:16px;border-radius:var(--r);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:12px}
+main a:not(.btn){color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.set{padding:16px;border-radius:var(--r);background:rgba(0,0,0,.34);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:12px}
 .set h3{margin:0;font-size:16px}
 .set label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
 .set label.col{grid-template-columns:1fr}
@@ -420,7 +421,7 @@ async function search(q){lastQ=q;searching=true;sfail=false;if(view!=='search'){
  if(!r.length){try{r=await srcSearch(q,smode)}catch(e){if(smode==='songs'){try{r=await srcSearch(q,'videos')}catch(e2){sfail=true}}else sfail=true}}
  if(lastQ!==q)return;results=r;searching=false;save();render()}
 function keyCard(){return`<details class="set" style="margin-bottom:16px"${sfail?' open':''}><summary style="cursor:pointer;font-weight:700">Чтобы поиск работал всегда, добавь бесплатный ключ YouTube (5 минут)</summary>
-<ol style="margin:8px 0;padding-left:20px;line-height:1.6"><li>Открой <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener" style="color:var(--ac)">страницу YouTube Data API v3</a> и войди своим Google-аккаунтом.</li><li>Если попросит, создай проект: любое имя, «Создать».</li><li>Нажми «Включить».</li><li>Слева «Учётные данные» → сверху «Создать учётные данные» → «Ключ API».</li><li>Скопируй ключ (начинается на AIza) и вставь сюда.</li></ol>
+<ol style="margin:8px 0;padding-left:20px;line-height:1.6"><li>Открой <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">страницу YouTube Data API v3</a> и войди своим Google-аккаунтом.</li><li>Если попросит, создай проект: любое имя, «Создать».</li><li>Нажми «Включить».</li><li>Слева «Учётные данные» → сверху «Создать учётные данные» → «Ключ API».</li><li>Скопируй ключ (начинается на AIza) и вставь сюда.</li></ol>
 <div class="add" style="display:flex;gap:8px"><input type="password" id="apikey2" placeholder="AIza…" autocomplete="off" style="flex:1;min-height:44px;border-radius:10px;border:1px solid rgba(var(--ln),.16);background:rgba(var(--ln),.06);padding:0 12px;font-size:16px"><button class="btn" data-do="savekey2">Сохранить</button></div>
 <small>Ключ хранится только в этом браузере. На телефоне вставь его один раз так же.</small></details>`}
 function dec(s){const t=document.createElement('textarea');t.innerHTML=s;return t.value}
@@ -459,7 +460,7 @@ function gCard(){const on=gValid(),has=!!S.gcid,origin=location.origin;const tm=
 <div class="hrow" style="margin:0">${on?`<button class="btn sm" data-do="gimport">Обновить из YouTube</button><button class="btn ghost sm" data-do="gout">Выйти</button>`:`<button class="btn sm" data-do="gin">Войти и загрузить</button>`}</div>
 <details${has?'':' open'}><summary style="cursor:pointer;font-weight:700">Как настроить (минут 10, один раз)</summary>
 <ol style="margin:8px 0;padding-left:20px;line-height:1.6;font-size:15px">
-<li>Открой <a href="https://console.cloud.google.com/" target="_blank" rel="noopener" style="color:var(--ac)">Google Cloud Console</a> и войди своим Google-аккаунтом. Если просит принять условия, это твой шаг.</li>
+<li>Открой <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a> и войди своим Google-аккаунтом. Если просит принять условия, это твой шаг.</li>
 <li>Сверху нажми на выбор проекта → «Новый проект», имя «Echo» → «Создать». Потом выбери этот проект.</li>
 <li>В поиске сверху набери «YouTube Data API v3», открой его и нажми «Включить».</li>
 <li>В поиске набери «Google Auth Platform» (или «OAuth consent screen») → «Начать». Название: Эхо, почта: твоя, тип аудитории: «Внешний» (External), снова твоя почта, согласись и «Создать».</li>
