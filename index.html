@@ -186,8 +186,8 @@ dialog .hrow{justify-content:flex-end;margin:16px 0 0}
  <header class="pn">
   <div class="logo"><i></i>Эхо</div>
   <form class="add" id="addf" autocomplete="off">
-   <input id="addin" type="text" inputmode="url" placeholder="Вставь ссылку на трек или плейлист YouTube" aria-label="Ссылка YouTube">
-   <button class="btn" type="submit" id="addbtn">Играть</button>
+   <input id="addin" type="text" inputmode="url" placeholder="Название трека, артист или ссылка YouTube" aria-label="Поиск или ссылка">
+   <button class="btn" type="submit" id="addbtn">Найти</button>
   </form>
  </header>
 
@@ -243,7 +243,7 @@ const P={
  lib:'M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9h-4v4h-2v-4H9V9h4V5h2v4h4v2z',
  clock:'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z',
  brush:'M12 3a9 9 0 000 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z',
- note:'M12 3v10.55A4 4 0 1014 17V7h4V3h-6z'
+ note:'M12 3v10.55A4 4 0 1014 17V7h4V3h-6z',star:'M12 2l2.9 6.9 7.1.6-5.4 4.7 1.7 7L12 17.3 5.7 21.2l1.7-7L2 9.5l7.1-.6z',radio:'M3.24 6.15C2.51 6.43 2 7.17 2 8v12a2 2 0 002 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2H8.3l8.26-3.34L15.88 1 3.24 6.15zM7 20c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm13-8h-2v-2h-2v2H4V8h16v4z'
 };
 const I=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
 
@@ -260,7 +260,7 @@ const FONTS={'Manrope':'400;600;800','Rubik':'400;600;800','Unbounded':'400;600;
 const DEF={preset:'night',bg:'#0f0f14',bg2:'#3a1238',accent:'#ff4f6d',bgType:'gradient',blur:18,glass:55,imgB:70,font:'Manrope',density:'normal',radius:14,viz:'bars',vizPower:70,video:'normal',cover:'video',anim:true};
 
 function load(){let d={};try{d=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
- return{tracks:d.tracks||{},queue:d.queue||[],qi:d.qi??-1,likes:d.likes||[],playlists:d.playlists||[],history:d.history||[],set:{...DEF,...(d.set||{})},key:d.key||'',vol:d.vol??80,muted:!!d.muted,shuffle:!!d.shuffle,repeat:d.repeat||'off'}}
+ return{tracks:d.tracks||{},queue:d.queue||[],qi:d.qi??-1,likes:d.likes||[],playlists:d.playlists||[],history:d.history||[],set:{...DEF,...(d.set||{})},key:d.key||'',vol:d.vol??80,muted:!!d.muted,shuffle:!!d.shuffle,repeat:d.repeat||'off',auto:d.auto??true}}
 let S=load();
 let saveT;
 const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Не получилось сохранить: память браузера заполнена')}},200)};
@@ -313,7 +313,7 @@ function playAt(i){if(i<0||i>=S.queue.length)return;S.qi=i;const id=S.queue[i];
 function next(auto){if(!S.queue.length)return;
  if(auto===true&&S.repeat==='one'&&ready){player.seekTo(0,true);player.playVideo();return}
  let i;if(S.shuffle&&S.queue.length>1){do{i=Math.floor(Math.random()*S.queue.length)}while(i===S.qi)}else i=S.qi+1;
- if(i>=S.queue.length){if(S.repeat==='all'||auto!==true)i=0;else{setPlaying(false);return}}
+ if(i>=S.queue.length){if(S.repeat==='all')i=0;else if(S.auto){autoNext().then(ok=>{if(!ok){if(auto===true)setPlaying(false);else playAt(0)}});return}else if(auto!==true)i=0;else{setPlaying(false);return}}
  playAt(i)}
 function prev(){if(ready&&player.getCurrentTime?.()>4){player.seekTo(0,true);return}if(S.queue.length)playAt(S.qi>0?S.qi-1:S.queue.length-1)}
 function toggle(){if(!S.queue.length){$('#addin').focus();return}if(S.qi<0)return playAt(0);if(!ready)return;playing?player.pauseVideo():player.playVideo()}
@@ -351,24 +351,70 @@ async function importList(list,mode){toast('Загружаю плейлист…
 
 async function handleInput(str,mode='now'){const parts=str.split(/[\s,]+/).filter(Boolean);const vids=[];let lists=[];
  for(const p of parts){const r=parse(p);if(!r)continue;if(r.v)vids.push(r.v);else if(r.list)lists.push(r.list);if(r.v&&r.list&&parts.length===1)lists.push('?'+r.list)}
- if(!vids.length&&!lists.length){toast('Это не похоже на ссылку YouTube');return false}
+ if(!vids.length&&!lists.length){if(mode==='now'){search(str.trim());return true}toast('Это не похоже на ссылку YouTube');return false}
  if(vids.length){enqueue(vids,mode);if(vids.length>1)toast(`Добавлено треков: ${vids.length}`)}
  for(const l of lists){if(l[0]==='?'){const L=l.slice(1);toast('Трек добавлен. В ссылке есть плейлист','Добавить весь',()=>importList(L,'end'))}else await importList(l,vids.length?'end':mode)}
  return true}
 
+/* ---------- источники без ключа: Piped и Invidious ---------- */
+const PIPED=['https://pipedapi.kavin.rocks','https://pipedapi.adminforge.de','https://api.piped.private.coffee','https://pipedapi.leptons.xyz','https://pipedapi.reallyaweso.me','https://piped-api.lunar.icu','https://pipedapi.ducks.party','https://pipedapi.drgns.space','https://pipedapi.nosebs.ru'];
+const INV=['https://inv.nadeko.net','https://invidious.nerdvpn.de','https://yewtu.be','https://invidious.f5.si','https://inv.tux.pizza','https://invidious.privacyredirect.com','https://iv.melmac.space','https://invidious.protokolla.fi','https://invidious.materialio.us'];
+let invList=null,srcGood=null;try{srcGood=JSON.parse(localStorage.getItem('echo.src'))}catch(e){}
+async function tget(url,ms=7000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
+async function moreInv(){if(invList)return invList;invList=[];try{const j=await tget('https://api.invidious.io/instances.json?sort_by=health',6000);invList=j.filter(([,i])=>i&&i.type==='https'&&i.api&&i.cors).map(([,i])=>i.uri.replace(/\/$/,''))}catch(e){}return invList}
+async function sources(){const L=[];const add=s=>{if(!L.some(x=>x.b===s.b))L.push(s)};if(srcGood)add(srcGood);
+ PIPED.forEach(b=>add({k:'p',b}));INV.forEach(b=>add({k:'i',b}));(await moreInv()).forEach(b=>add({k:'i',b}));return L}
+async function anySource(fn,want){const L=(await sources()).filter(s=>!want||want.includes(s.k));
+ for(let i=0;i<L.length;i+=4){try{const [s,v]=await Promise.any(L.slice(i,i+4).map(s=>fn(s).then(v=>{if(!v||!v.length)throw 0;return[s,v]})));
+  if(srcGood?.b!==s.b){srcGood=s;try{localStorage.setItem('echo.src',JSON.stringify(s))}catch(e){}}return v}catch(e){}}
+ if(srcGood){srcGood=null;try{localStorage.removeItem('echo.src')}catch(e){}}throw new Error('none')}
+const pid=u=>(String(u||'').match(/[?&]v=([\w-]{11})/)||[])[1];
+const keep=a=>{const seen=new Set();return a.filter(x=>x&&x.id&&/^[\w-]{11}$/.test(x.id)&&!seen.has(x.id)&&seen.add(x.id)).map(x=>{const t=tr(x.id);if(!t.title&&x.title){t.title=clean(x.title);t.author=String(x.author||'').replace(/\s*-\s*Topic$/,'')}if(x.len)t.len=x.len;return x.id})};
+async function srcSearch(q,mode){return anySource(async s=>{
+ if(s.k==='p'){const j=await tget(`${s.b}/search?q=${encodeURIComponent(q)}&filter=${mode==='songs'?'music_songs':'videos'}`);return keep((j.items||[]).filter(x=>pid(x.url)).map(x=>({id:pid(x.url),title:x.title,author:x.uploaderName,len:x.duration})))}
+ const j=await tget(`${s.b}/api/v1/search?q=${encodeURIComponent(q)}&type=video`);return keep((Array.isArray(j)?j:[]).map(x=>({id:x.videoId,title:x.title,author:x.author,len:x.lengthSeconds})))},mode==='songs'?null:null)}
+async function srcRelated(id){return anySource(async s=>{
+ if(s.k==='p'){const j=await tget(`${s.b}/streams/${id}`,8000);return keep((j.relatedStreams||[]).filter(x=>pid(x.url)&&(!x.type||x.type==='stream')).map(x=>({id:pid(x.url),title:x.title,author:x.uploaderName,len:x.duration})))}
+ const j=await tget(`${s.b}/api/v1/videos/${id}?fields=recommendedVideos`,8000);return keep((j.recommendedVideos||[]).map(x=>({id:x.videoId,title:x.title,author:x.author,len:x.lengthSeconds})))})}
+async function keySearch(q){const r=await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=25${smode==='songs'?'&videoCategoryId=10':''}&q=${encodeURIComponent(q)}&key=${encodeURIComponent(S.key)}`);
+ const j=await r.json();if(!r.ok)throw new Error(j?.error?.message||'ошибка ключа');return keep((j.items||[]).map(it=>({id:it.id.videoId,title:dec(it.snippet.title),author:dec(it.snippet.channelTitle)})))}
+const okLen=id=>{const l=tr(id).len;return!l||(l>=50&&l<=1200)};
+
 /* ---------- поиск ---------- */
-let results=[],searching=false,lastQ='';
-async function search(q){lastQ=q;if(!S.key){render();return}searching=true;render();
- try{const r=await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=25&q=${encodeURIComponent(q)}&key=${encodeURIComponent(S.key)}`);
-  const j=await r.json();if(!r.ok)throw new Error(j?.error?.message||'ошибка');
-  results=(j.items||[]).map(it=>{const id=it.id.videoId;const t=tr(id);if(!t.title){t.title=clean(dec(it.snippet.title));t.author=dec(it.snippet.channelTitle).replace(/\s*-\s*Topic$/,'')}return id});save()}
- catch(e){results=[];toast('Поиск не сработал: '+(e.message||'проверь ключ'))}
- searching=false;render()}
+let results=[],searching=false,lastQ='',smode='songs',sfail=false;
+async function search(q){lastQ=q;searching=true;sfail=false;if(view!=='search'){view='search';openPl=null}render();
+ let r=[];
+ if(S.key){try{r=await keySearch(q)}catch(e){toast('Ключ не сработал, ищу через бесплатные зеркала')}}
+ if(!r.length){try{r=await srcSearch(q,smode);if(!r.length&&smode==='songs')r=await srcSearch(q,'videos')}catch(e){sfail=true}}
+ if(lastQ!==q)return;results=r;searching=false;save();render()}
 function dec(s){const t=document.createElement('textarea');t.innerHTML=s;return t.value}
 
+/* ---------- рекомендации ---------- */
+let recs=[],recBusy=false,recFail=false,recAt=0;
+async function related(id){const t=tr(id);if(t.rel&&Date.now()-t.relAt<864e5)return t.rel;
+ let r=[];try{r=await srcRelated(id)}catch(e){if(S.key&&t.author){try{r=await keySearch(t.author)}catch(e2){}}}
+ r=r.filter(x=>x!==id).slice(0,25);if(r.length){t.rel=r;t.relAt=Date.now();save()}return r}
+async function buildRecs(force){if(recBusy||(!force&&recs.length&&Date.now()-recAt<6e5))return;
+ const pool=[...S.likes.slice(0,12),...S.history.slice(0,12)];const seeds=[...new Set(pool)].sort(()=>Math.random()-.5).slice(0,5);
+ if(!seeds.length){recs=[];return}
+ recBusy=true;recFail=false;if(view==='foryou')render();
+ const score=new Map(),recent=new Set(S.history.slice(0,25));
+ const res=await Promise.all(seeds.map(id=>related(id).catch(()=>[])));
+ res.forEach(list=>list.forEach((id,i)=>{if(S.likes.includes(id)||recent.has(id)||!okLen(id))return;score.set(id,(score.get(id)||0)+1+(25-i)/50)}));
+ recs=[...score.entries()].sort((a,b)=>b[1]-a[1]+(Math.random()-.5)*.6).map(x=>x[0]).slice(0,40);
+ recFail=!recs.length;recAt=Date.now();recBusy=false;if(view==='foryou')render()}
+async function radio(id){toast('Подбираю похожие треки…');const r=(await related(id)).filter(okLen);
+ if(!r.length){toast('Не удалось найти похожие: бесплатные источники сейчас не отвечают');return}
+ if(S.queue[S.qi]===id){S.queue=[id,...r.filter(x=>x!==id)];S.qi=0;save();paintNow();render()}else playFrom([id,...r],id);toast(`Радио по треку: ${r.length} похожих`)}
+let autoBusy=false;
+async function autoNext(){if(autoBusy)return false;const id=S.queue[S.qi];if(!id)return false;autoBusy=true;
+ const recent=new Set(S.history.slice(0,40));let r=[];try{r=(await related(id)).filter(x=>!recent.has(x)&&!S.queue.includes(x)&&okLen(x))}catch(e){}
+ autoBusy=false;if(!r.length)return false;S.queue.push(...r.slice(0,8));playAt(S.qi+1);toast('Очередь кончилась, включаю похожие');return true}
+const GENRES=['Хиты 2026','Русский рэп','Фонк','Лоу-фай для учёбы','Рок','Электроника','Поп','Украинская музыка','Джаз','Синтвейв'];
+
 /* ---------- отрисовка ---------- */
-let view='queue',openPl=null;
-const NAV=[['queue','home','Очередь'],['search','search','Поиск'],['likes','heart','Любимое'],['lists','lib','Плейлисты'],['history','clock','Недавнее'],['style','brush','Оформление']];
+let view=(S.likes.length||S.history.length)?'foryou':'queue',openPl=null;
+const NAV=[['foryou','star','Для тебя'],['queue','home','Очередь'],['search','search','Поиск'],['likes','heart','Любимое'],['lists','lib','Плейлисты'],['history','clock','Недавнее'],['style','brush','Оформление']];
 function renderNav(){$('#nav').innerHTML=NAV.map(([v,i,t])=>`<button data-nav="${v}" aria-current="${view===v&&!(v==='lists'&&openPl)}">${I(i)}<span>${t}</span></button>`).join('')+
  (S.playlists.length?`<div class="sep"></div><div class="pls">${S.playlists.map(p=>`<button data-openpl="${esc(p.id)}" aria-current="${openPl===p.id}">${I('note')}<span>${esc(p.name)}</span></button>`).join('')}</div>`:'')}
 function rows(ids,ctx){if(!ids.length)return'';return`<ul class="list">${ids.map((id,i)=>{const t=tr(id);needMeta(id);const cur=S.queue[S.qi]===id&&(ctx!=='queue'||i===S.qi);const liked=S.likes.includes(id);
@@ -382,9 +428,16 @@ function render(){renderNav();const m=$('#main');let h='';
  if(view==='queue'){const up=S.queue.length;h=fileWarn()+`<h1>Очередь</h1><p class="sub">${up?`${up} ${plural(up,'трек','трека','треков')}`:'Пока пусто'}</p>`+
   (up?`<div class="hrow"><button class="btn sm" data-do="playall">${I('play')}Играть с начала</button><button class="btn ghost sm" data-do="savequeue">${I('plus')}Сохранить как плейлист</button><button class="btn ghost sm" data-do="clearq">${I('x')}Очистить</button></div>`+rows(S.queue,'queue'):
   empty('Вставь ссылку сверху','Подходят ссылки на видео, Shorts, YouTube Music и целые плейлисты. Можно сразу несколько ссылок через пробел.'))}
- else if(view==='search'){h=`<h1>Поиск</h1>`+`<form class="add" id="sf" style="margin:14px 0 18px"><input id="sq" type="search" placeholder="${S.key?'Артист, трек, альбом':'Сначала вставь ключ YouTube API в Оформлении'}" value="${esc(lastQ)}" aria-label="Поиск"><button class="btn" type="submit">Найти</button></form>`+
-  (!S.key?empty('Поиск работает с ключом YouTube','Без ключа: найди трек на YouTube, скопируй ссылку и вставь её в поле сверху. Ключ бесплатный, его можно сделать в Google Cloud Console (YouTube Data API v3) и вставить в разделе Оформление.')+(lastQ?`<p style="margin-top:16px"><a class="btn ghost" href="https://www.youtube.com/results?search_query=${encodeURIComponent(lastQ)}" target="_blank" rel="noopener">Открыть «${esc(lastQ)}» на YouTube</a></p>`:''):
-  searching?'<p class="sub">Ищу…</p>':results.length?rows(results,'search'):lastQ?empty('Ничего не нашлось','Попробуй другие слова.'):'')}
+ else if(view==='search'){h=`<h1>Поиск</h1><form class="add" id="sf" style="margin:14px 0 12px"><input id="sq" type="search" placeholder="Артист, трек, альбом" value="${esc(lastQ)}" aria-label="Поиск"><button class="btn" type="submit">Найти</button></form>`+
+  `<div class="chips" style="margin-bottom:16px">${[['songs','Песни'],['videos','Все видео']].map(([v,t])=>`<button class="chip" data-smode="${v}" aria-pressed="${smode===v}">${t}</button>`).join('')}</div>`+
+  (searching?'<p class="sub">Ищу…</p>':results.length?`<div class="hrow"><button class="btn ghost sm" data-do="playres">${I('play')}Слушать все результаты</button></div>`+rows(results,'search'):
+  sfail?empty('Бесплатные источники поиска сейчас не отвечают','Поиск идёт через открытые зеркала YouTube, и иногда они все разом лежат. Попробуй через пару минут, вставь ссылку с YouTube или добавь свой ключ в разделе Оформление, тогда поиск будет работать всегда.')+(lastQ?`<p style="margin-top:16px"><a class="btn ghost" href="https://www.youtube.com/results?search_query=${encodeURIComponent(lastQ)}" target="_blank" rel="noopener">Открыть «${esc(lastQ)}» на YouTube</a></p>`:''):
+  lastQ?empty('Ничего не нашлось','Попробуй другие слова.'):`<h2>Что послушать</h2><div class="chips">${GENRES.map(g=>`<button class="chip" data-q="${esc(g)}">${esc(g)}</button>`).join('')}</div>`)}
+ else if(view==='foryou'){const has=S.likes.length||S.history.length;buildRecs();
+  h=fileWarn()+`<h1>Для тебя</h1><p class="sub">${has?'Подборка по твоим лайкам и тому, что ты слушал':'Послушай пару треков или лайкни что-нибудь, и тут появится подборка'}</p>`+
+  (has?`<div class="hrow">${recs.length?`<button class="btn sm" data-do="playrecs">${I('play')}Слушать подборку</button>`:''}<button class="btn ghost sm" data-do="newrecs">${I('shuf')}Обновить</button><button class="chip" data-do="auto" aria-pressed="${S.auto}">Похожие после очереди: ${S.auto?'вкл':'выкл'}</button></div>`+
+   (recBusy&&!recs.length?'<p class="sub">Подбираю…</p>':recs.length?rows(recs,'recs'):recFail?empty('Не получилось подобрать','Бесплатные источники рекомендаций сейчас не отвечают. Нажми «Обновить» через пару минут.'):''):'')+
+  `<h2>С чего начать</h2><div class="chips">${GENRES.map(g=>`<button class="chip" data-q="${esc(g)}">${esc(g)}</button>`).join('')}</div>`}
  else if(view==='likes'){h=`<h1>Любимое</h1><p class="sub">${S.likes.length} ${plural(S.likes.length,'трек','трека','треков')}</p>`+(S.likes.length?`<div class="hrow"><button class="btn sm" data-do="playlikes">${I('play')}Слушать</button><button class="btn ghost sm" data-do="shuflikes">${I('shuf')}Вперемешку</button></div>`+rows(S.likes,'likes'):empty('Тут будут лайкнутые треки','Жми на сердечко у любого трека.'))}
  else if(view==='lists'&&openPl){const p=S.playlists.find(x=>x.id===openPl);if(!p){openPl=null;return render()}
   h=`<h1>${esc(p.name)}</h1><p class="sub">${p.items.length} ${plural(p.items.length,'трек','трека','треков')}</p><div class="hrow">${p.items.length?`<button class="btn sm" data-do="playpl">${I('play')}Слушать</button><button class="btn ghost sm" data-do="shufpl">${I('shuf')}Вперемешку</button>`:''}<button class="btn ghost sm" data-do="addtopl">${I('plus')}Добавить ссылку</button><button class="btn ghost sm" data-do="renpl">Переименовать</button><button class="btn ghost sm" data-do="delpl">Удалить</button></div>`+(p.items.length?rows(p.items,'pl'):empty('Плейлист пустой','Добавь ссылку кнопкой выше или через меню «Ещё» у любого трека.'))}
@@ -424,8 +477,8 @@ ${opt('density',s.density,[['compact','Плотно'],['normal','Обычно'],
 <div class="set"><h3>Визуализатор</h3>${opt('viz',s.viz,[['bars','Полосы'],['wave','Волна'],['orb','Сфера'],['off','Выкл']])}
 <label>Сила<input type="range" id="r_vizPower" min="10" max="100" value="${s.vizPower}" style="max-width:160px"></label>
 <small>Это анимация в такт, а не настоящий анализ звука: YouTube не даёт сайтам доступ к аудио из своего плеера.</small></div>
-<div class="set"><h3>Плеер</h3>${opt('video',s.video,[['normal','Видео обычное'],['big','Видео большое']])}${opt('cover',s.cover,[['video','Без пластинки'],['vinyl','Крутящаяся пластинка']])}${opt('anim',String(s.anim),[['true','Анимации вкл'],['false','Анимации выкл']])}</div>
-<div class="set"><h3>Ключ YouTube API</h3><small>Нужен только для поиска по названию и быстрой загрузки плейлистов. Хранится только в этом браузере.</small><input type="password" id="apikey" value="${esc(S.key)}" placeholder="AIza…" autocomplete="off"><div class="hrow" style="margin:0"><button class="btn sm" data-do="savekey">Сохранить ключ</button>${S.key?'<button class="btn ghost sm" data-do="delkey">Убрать</button>':''}</div></div>
+<div class="set"><h3>Плеер</h3>${opt('video',s.video,[['normal','Видео обычное'],['big','Видео большое']])}${opt('cover',s.cover,[['video','Без пластинки'],['vinyl','Крутящаяся пластинка']])}${opt('anim',String(s.anim),[['true','Анимации вкл'],['false','Анимации выкл']])}<button class="chip" data-do="auto" aria-pressed="${S.auto}">Похожие после очереди: ${S.auto?'вкл':'выкл'}</button></div>
+<div class="set"><h3>Ключ YouTube API</h3><small>Не обязателен: поиск и рекомендации работают и без него, через бесплатные зеркала YouTube. Ключ нужен, если зеркала лягут. Как получить, бесплатно, минут 5: открой console.cloud.google.com и войди Google-аккаунтом; сверху создай проект с любым именем; в поиске набери YouTube Data API v3 и нажми «Включить»; слева «Учётные данные» → «Создать учётные данные» → «Ключ API»; скопируй ключ и вставь сюда. Хранится только в этом браузере.</small><input type="password" id="apikey" value="${esc(S.key)}" placeholder="AIza…" autocomplete="off"><div class="hrow" style="margin:0"><button class="btn sm" data-do="savekey">Сохранить ключ</button>${S.key?'<button class="btn ghost sm" data-do="delkey">Убрать</button>':''}</div></div>
 <div class="set"><h3>Перенос на другой браузер</h3><small>Скопируй текст и вставь его в Эхо на другом компьютере, чтобы перенести плейлисты, лайки и оформление. Ключ API не копируется.</small><textarea id="ex" spellcheck="false"></textarea><div class="hrow" style="margin:0"><button class="btn ghost sm" data-do="export">Показать мои данные</button><button class="btn ghost sm" data-do="copyex">Копировать</button><button class="btn sm" data-do="import">Загрузить из поля</button></div></div>
 </div>`}
 function bindStyle(){const s=S.set;
@@ -486,12 +539,12 @@ function ask(title,val=''){return new Promise(res=>{const d=$('#dlg');$('#dlgh')
 async function newPlaylist(ids=[]){const name=await ask('Название плейлиста','Мой плейлист '+(S.playlists.length+1));if(!name)return null;const p={id:'p'+Date.now().toString(36),name,items:[...new Set(ids)]};S.playlists.push(p);save();toast(`Плейлист «${name}» создан`);return p}
 function closePop(){$('#pop').classList.remove('open')}
 function openMenu(btn,id){const pop=$('#pop');
- pop.innerHTML=`<button data-m="now">${I('play')}Играть сейчас</button><button data-m="next">${I('next')}Играть следующим</button><button data-m="end">${I('home')}В конец очереди</button><div class="t">Добавить в плейлист</div>${S.playlists.map(p=>`<button data-m="pl" data-pl="${esc(p.id)}">${I('note')}${esc(p.name)}</button>`).join('')}<button data-m="newpl">${I('plus')}Новый плейлист</button><button data-m="yt">${I('search')}Открыть на YouTube</button>`;
+ pop.innerHTML=`<button data-m="now">${I('play')}Играть сейчас</button><button data-m="next">${I('next')}Играть следующим</button><button data-m="end">${I('home')}В конец очереди</button><button data-m="radio">${I('radio')}Радио: похожие треки</button><div class="t">Добавить в плейлист</div>${S.playlists.map(p=>`<button data-m="pl" data-pl="${esc(p.id)}">${I('note')}${esc(p.name)}</button>`).join('')}<button data-m="newpl">${I('plus')}Новый плейлист</button><button data-m="yt">${I('search')}Открыть на YouTube</button>`;
  pop.dataset.id=id;pop.classList.add('open');const r=btn.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
  pop.style.left=Math.max(8,Math.min(innerWidth-pw-8,r.right-pw))+'px';pop.style.top=(r.bottom+ph+8>innerHeight?Math.max(8,r.top-ph-6):r.bottom+6)+'px';pop.querySelector('button').focus()}
 function addToPl(pid,ids){const p=S.playlists.find(x=>x.id===pid);if(!p)return;const add=ids.filter(id=>!p.items.includes(id));p.items.push(...add);save();toast(add.length?`Добавлено в «${p.name}»`:`Уже есть в «${p.name}»`);if(view==='lists')render()}
 function like(id){const i=S.likes.indexOf(id);if(i<0){S.likes.unshift(id);toast('Добавлено в Любимое')}else S.likes.splice(i,1);save();paintNow();if(view!=='style')render()}
-function listOf(ctx){return ctx==='queue'?S.queue:ctx==='likes'?S.likes:ctx==='history'?S.history:ctx==='search'?results:ctx==='pl'?(S.playlists.find(p=>p.id===openPl)?.items||[]):ctx==='up'?S.queue:[]}
+function listOf(ctx){return ctx==='queue'?S.queue:ctx==='likes'?S.likes:ctx==='history'?S.history:ctx==='search'?results:ctx==='recs'?recs:ctx==='pl'?(S.playlists.find(p=>p.id===openPl)?.items||[]):ctx==='up'?S.queue:[]}
 const go=v=>{view=v;if(v!=='lists')openPl=null;render();if(innerWidth<=900)$('#nav').scrollIntoView({block:'start',behavior:'smooth'});else $('#main').scrollTop=0};
 
 document.addEventListener('click',async e=>{
@@ -500,12 +553,15 @@ document.addEventListener('click',async e=>{
  if(t.dataset.nav)return go(t.dataset.nav);
  if(t.dataset.openpl){openPl=t.dataset.openpl;view='lists';render();$('#main').scrollTop=0;return}
  if(t.dataset.like)return like(t.dataset.like);
+ if(t.dataset.q){$('#addin').value='';return search(t.dataset.q)}
+ if(t.dataset.smode){smode=t.dataset.smode;if(lastQ)search(lastQ);else render();return}
  if(t.dataset.preset){const p=PRESETS.find(x=>x.id===t.dataset.preset);Object.assign(S.set,{preset:p.id,bg:p.bg,bg2:p.bg2,accent:p.accent});if(S.set.bgType==='solid')S.set.bgType='gradient';applyTheme();save();render();return}
  if(t.dataset.set){const k=t.dataset.set;let v=t.dataset.val;if(k==='anim')v=v==='true';S.set[k]=v;applyTheme();save();render();return}
  if(t.dataset.m){const id=pop.dataset.id,m=t.dataset.m;closePop();
   if(m==='now'||m==='next'||m==='end')enqueue([id],m);
   else if(m==='pl')addToPl(t.dataset.pl,[id]);
   else if(m==='newpl'){const p=await newPlaylist([id]);if(p)render()}
+  else if(m==='radio')radio(id);
   else if(m==='yt')window.open('https://www.youtube.com/watch?v='+encodeURIComponent(id),'_blank','noopener');return}
  const act=t.dataset.act;if(act){const row=t.closest('.row');const id=row.dataset.id,i=+row.dataset.i,ctx=row.dataset.ctx;
   if(act==='play'){if(ctx==='queue'||ctx==='up'){if(i===S.qi)toggle();else playAt(i)}else if(ctx==='search')enqueue([id],'now');else{if(S.queue[S.qi]===id&&listOf(ctx).join()===S.queue.join())toggle();else playFrom(listOf(ctx),id)}}
@@ -516,7 +572,7 @@ document.addEventListener('click',async e=>{
   else if(act==='up'||act==='down'){const L=listOf(ctx),j=act==='up'?i-1:i+1;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];if(ctx==='queue'){if(S.qi===i)S.qi=j;else if(S.qi===j)S.qi=i}save();render();document.querySelector(`.row[data-i="${j}"] [data-act=${act}]`)?.focus()}
   return}
  const d=t.dataset.do;if(!d)return;const p=S.playlists.find(x=>x.id===openPl);
- ({playall:()=>playAt(0),clearq:()=>{S.queue=[];S.qi=-1;ready&&player.stopVideo();setPlaying(false);save();paintNow();render()},
+ ({playall:()=>playAt(0),playres:()=>playFrom(results,results[0]),playrecs:()=>playFrom(recs,recs[0]),newrecs:()=>buildRecs(true),auto:()=>{S.auto=!S.auto;save();render()},clearq:()=>{S.queue=[];S.qi=-1;ready&&player.stopVideo();setPlaying(false);save();paintNow();render()},
   savequeue:async()=>{const pl=await newPlaylist(S.queue);if(pl)render()},
   playlikes:()=>playFrom(S.likes,S.likes[0]),shuflikes:()=>{S.shuffle=true;paintModes();playFrom(S.likes,S.likes[Math.floor(Math.random()*S.likes.length)])},
   playpl:()=>playFrom(p.items,p.items[0]),shufpl:()=>{S.shuffle=true;paintModes();playFrom(p.items,p.items[Math.floor(Math.random()*p.items.length)])},
@@ -536,9 +592,9 @@ document.addEventListener('click',async e=>{
  })[d]?.()});
 function hsl(h,s,l){h=((h%360)+360)%360;s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return'#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
 
-document.addEventListener('submit',e=>{if(e.target.id==='addf'){e.preventDefault();const v=$('#addin').value;if(!v.trim())return $('#addin').focus();handleInput(v).then(ok=>{if(ok)$('#addin').value=''})}
+document.addEventListener('submit',e=>{if(e.target.id==='addf'){e.preventDefault();const v=$('#addin').value;if(!v.trim())return $('#addin').focus();handleInput(v).then(ok=>{if(ok){$('#addin').value='';$('#addbtn').textContent='Найти'}})}
  else if(e.target.id==='sf'){e.preventDefault();const q=$('#sq').value.trim();if(q)search(q)}});
-$('#addin').addEventListener('paste',()=>setTimeout(()=>{const v=$('#addin').value;if(parse(v.split(/\s+/)[0]||''))$('#addbtn').textContent='Играть'},0));
+$('#addin').addEventListener('input',()=>{const v=$('#addin').value.trim();$('#addbtn').textContent=v&&parse(v.split(/\s+/)[0])?'Играть':'Найти'});
 $('#play').onclick=toggle;$('#next').onclick=()=>next(false);$('#prev').onclick=prev;
 $('#shuf').onclick=()=>{S.shuffle=!S.shuffle;save();paintModes();toast(S.shuffle?'Вперемешку':'По порядку')};
 $('#rep').onclick=()=>{S.repeat={off:'all',all:'one',one:'off'}[S.repeat];save();paintModes();toast({off:'Повтор выключен',all:'Повтор очереди',one:'Повтор одного трека'}[S.repeat])};
