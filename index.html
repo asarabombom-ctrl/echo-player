@@ -286,7 +286,7 @@ const FONTS={'Manrope':'400;600;800','Rubik':'400;600;800','Unbounded':'400;600;
 const DEF={v:3,preset:'eye',bg:'#0a0101',bg2:'#3a0508',accent:'#ff2a3d',bgType:'eye',blur:9,glass:16,imgB:70,font:'Manrope',density:'normal',radius:22,viz:'bars',vizPower:70,video:'normal',cover:'video',anim:true};
 
 function load(){let d={};try{d=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
- return{tracks:d.tracks||{},queue:d.queue||[],qi:d.qi??-1,likes:d.likes||[],playlists:d.playlists||[],history:d.history||[],set:{...DEF,...(d.set||{})},key:d.key||'',vol:d.vol??80,muted:!!d.muted,shuffle:!!d.shuffle,repeat:d.repeat||'off',auto:d.auto??true}}
+ return{gcid:d.gcid||'',gAt:d.gAt||0,tracks:d.tracks||{},queue:d.queue||[],qi:d.qi??-1,likes:d.likes||[],playlists:d.playlists||[],history:d.history||[],set:{...DEF,...(d.set||{})},key:d.key||'',vol:d.vol??80,muted:!!d.muted,shuffle:!!d.shuffle,repeat:d.repeat||'off',auto:d.auto??true}}
 let S=load();
 if((S.set.v||0)<3){Object.assign(S.set,{v:3,preset:'eye',bg:'#0a0101',bg2:'#3a0508',accent:'#ff2a3d',bgType:'eye',blur:9,glass:16,radius:22})}
 let saveT;
@@ -415,7 +415,8 @@ const okLen=id=>{const l=tr(id).len;return!l||(l>=50&&l<=1200)};
 let results=[],searching=false,lastQ='',smode='videos',sfail=false;
 async function search(q){lastQ=q;searching=true;sfail=false;if(view!=='search'){view='search';openPl=null}render();
  let r=[];
- if(S.key){try{r=await keySearch(q)}catch(e){toast('Ключ не сработал, ищу через бесплатные зеркала')}}
+ if(gValid()){try{r=await gSearch(q)}catch(e){}}
+ if(!r.length&&S.key){try{r=await keySearch(q)}catch(e){toast('Ключ не сработал, ищу через бесплатные зеркала')}}
  if(!r.length){try{r=await srcSearch(q,smode)}catch(e){if(smode==='songs'){try{r=await srcSearch(q,'videos')}catch(e2){sfail=true}}else sfail=true}}
  if(lastQ!==q)return;results=r;searching=false;save();render()}
 function keyCard(){return`<details class="set" style="margin-bottom:16px"${sfail?' open':''}><summary style="cursor:pointer;font-weight:700">Чтобы поиск работал всегда, добавь бесплатный ключ YouTube (5 минут)</summary>
@@ -423,6 +424,50 @@ function keyCard(){return`<details class="set" style="margin-bottom:16px"${sfail
 <div class="add" style="display:flex;gap:8px"><input type="password" id="apikey2" placeholder="AIza…" autocomplete="off" style="flex:1;min-height:44px;border-radius:10px;border:1px solid rgba(var(--ln),.16);background:rgba(var(--ln),.06);padding:0 12px;font-size:16px"><button class="btn" data-do="savekey2">Сохранить</button></div>
 <small>Ключ хранится только в этом браузере. На телефоне вставь его один раз так же.</small></details>`}
 function dec(s){const t=document.createElement('textarea');t.innerHTML=s;return t.value}
+
+/* ---------- вход через Google (YouTube Data API, только чтение) ---------- */
+const GKEY='echo.gtok';let gTok=null;try{gTok=JSON.parse(localStorage.getItem(GKEY))}catch(e){}
+const gValid=()=>!!(gTok&&gTok.exp>Date.now()+60000);
+let gisP=null;function loadGIS(){if(window.google?.accounts?.oauth2)return Promise.resolve();return gisP||(gisP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>{gisP=null;rej()};document.head.append(s)}))}
+async function gSignIn(prompt){const id=String(S.gcid||'').trim();if(!id){toast('Сначала вставь Client ID в Настройках');return false}
+ try{await loadGIS()}catch(e){toast('Не загрузился вход Google, проверь интернет');return false}
+ return new Promise(res=>{try{const c=google.accounts.oauth2.initTokenClient({client_id:id,scope:'https://www.googleapis.com/auth/youtube.readonly',prompt:prompt??'',
+  callback:r=>{if(r.error){toast('Вход не удался: '+r.error);return res(false)}gTok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};try{localStorage.setItem(GKEY,JSON.stringify(gTok))}catch(e){}if(view==='style')render();res(true)},
+  error_callback:e=>{toast(e&&e.type==='popup_closed'?'Окно входа закрыто':e&&e.type==='popup_failed_to_open'?'Браузер не дал открыть окно входа, разреши всплывающие окна':'Вход не удался');res(false)}});c.requestAccessToken()}catch(e){toast('Client ID не подходит, проверь его');res(false)}})}
+async function gApi(path){if(!gValid())throw new Error('auth');const r=await fetch('https://www.googleapis.com/youtube/v3/'+path,{headers:{Authorization:'Bearer '+gTok.t}});let j={};try{j=await r.json()}catch(e){}
+ if(r.status===401){gTok=null;try{localStorage.removeItem(GKEY)}catch(e){}throw new Error('auth')}if(!r.ok)throw new Error(j?.error?.message||('ошибка '+r.status));return j}
+function isoDur(d){const m=String(d||'').match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);return m?(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0):0}
+async function gPages(path,max=4){const out=[];let tok='';for(let p=0;p<max;p++){const j=await gApi(path+(tok?'&pageToken='+tok:''));out.push(...(j.items||[]));if(!(tok=j.nextPageToken))break}return out}
+let gBusy=false;
+async function gImport(first){if(gBusy)return;if(!gValid()&&!(await gSignIn(first?'consent':'')))return;gBusy=true;toast('Загружаю твои плейлисты и лайки с YouTube…');
+ try{const lv=await gPages('videos?part=snippet,contentDetails&myRating=like&maxResults=50');
+  const likes=keep(lv.map(v=>({id:v.id,title:v.snippet?.title,author:v.snippet?.channelTitle,len:isoDur(v.contentDetails?.duration)})));
+  const newL=likes.filter(id=>!S.likes.includes(id));S.likes.push(...newL);
+  const pls=await gPages('playlists?part=snippet&mine=true&maxResults=50');let cnt=0;
+  for(const pl of pls){const its=await gPages(`playlistItems?part=snippet&maxResults=50&playlistId=${encodeURIComponent(pl.id)}`,6);
+   const items=keep(its.filter(it=>it.snippet?.resourceId?.videoId&&!/^(Deleted|Private) video$/.test(it.snippet.title)).map(it=>({id:it.snippet.resourceId.videoId,title:it.snippet.title,author:it.snippet.videoOwnerChannelTitle})));
+   const id='yt_'+pl.id,ex=S.playlists.find(x=>x.id===id);if(ex){ex.name=pl.snippet.title;ex.items=items}else S.playlists.push({id,name:pl.snippet.title,items,yt:true});cnt++}
+  S.gAt=Date.now();save();render();toast(`Готово: плейлистов ${cnt}, новых лайков ${newL.length}`)}
+ catch(e){toast(e.message==='auth'?'Вход истёк, нажми «Войти» ещё раз':'Не получилось загрузить: '+e.message)}
+ gBusy=false}
+async function gSearch(q){const j=await gApi(`search?part=snippet&type=video&maxResults=25${smode==='songs'?'&videoCategoryId=10':''}&q=${encodeURIComponent(q)}`);return keep((j.items||[]).map(it=>({id:it.id.videoId,title:dec(it.snippet.title),author:dec(it.snippet.channelTitle)})))}
+function gSignOut(){const t=gTok?.t;gTok=null;try{localStorage.removeItem(GKEY)}catch(e){}if(t&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(t,()=>{});toast('Вышел из аккаунта Google');render()}
+function gCard(){const on=gValid(),has=!!S.gcid,origin=location.origin;const tm=gTok?new Date(gTok.exp).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
+ return`<div class="set" id="gcard"><h3>Аккаунт Google и YouTube</h3>
+<small>${on?`Ты вошёл. Доступ только на чтение, действует до ${tm}, потом просто нажми «Обновить из YouTube».`:has?'Client ID сохранён. Жми «Войти и загрузить».':'Подтянет твои плейлисты и лайки с YouTube, а поиск пойдёт через официальный YouTube. Нужна разовая настройка, шаги ниже.'}${S.gAt?` Последняя загрузка: ${new Date(S.gAt).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}.`:''}</small>
+<label class="col">Client ID<input type="text" id="gcid" value="${esc(S.gcid||'')}" placeholder="….apps.googleusercontent.com" autocomplete="off" spellcheck="false"></label>
+<div class="hrow" style="margin:0">${on?`<button class="btn sm" data-do="gimport">Обновить из YouTube</button><button class="btn ghost sm" data-do="gout">Выйти</button>`:`<button class="btn sm" data-do="gin">Войти и загрузить</button>`}</div>
+<details${has?'':' open'}><summary style="cursor:pointer;font-weight:700">Как настроить (минут 10, один раз)</summary>
+<ol style="margin:8px 0;padding-left:20px;line-height:1.6;font-size:15px">
+<li>Открой <a href="https://console.cloud.google.com/" target="_blank" rel="noopener" style="color:var(--ac)">Google Cloud Console</a> и войди своим Google-аккаунтом. Если просит принять условия, это твой шаг.</li>
+<li>Сверху нажми на выбор проекта → «Новый проект», имя «Echo» → «Создать». Потом выбери этот проект.</li>
+<li>В поиске сверху набери «YouTube Data API v3», открой его и нажми «Включить».</li>
+<li>В поиске набери «Google Auth Platform» (или «OAuth consent screen») → «Начать». Название: Эхо, почта: твоя, тип аудитории: «Внешний» (External), снова твоя почта, согласись и «Создать».</li>
+<li>Там же раздел «Аудитория» (Audience) → «Тестовые пользователи» → «Добавить» → твоя Gmail-почта → «Сохранить».</li>
+<li>Раздел «Клиенты» (Clients) → «Создать клиента» → тип «Веб-приложение». В «Разрешённые источники JavaScript» добавь две строки: <b>https://asarabombom-ctrl.github.io</b> и <b>http://localhost:8765</b> → «Создать».</li>
+<li>Скопируй Client ID (длинная строка, заканчивается на .apps.googleusercontent.com), вставь в поле выше и нажми «Войти и загрузить».</li>
+<li>Google покажет «Приложение не проверено»: это твоё же приложение, жми «Продолжить» и разреши доступ.</li>
+</ol><small>Сейчас ты открыл Эхо с адреса ${esc(origin)}. Он должен быть в списке из шага 6, иначе Google не пустит.</small></details></div>`}
 
 /* ---------- рекомендации ---------- */
 let recs=[],recBusy=false,recFail=false,recAt=0;
@@ -451,7 +496,7 @@ const GENRES=['Хиты 2026','Русский рэп','Фонк','Лоу-фай 
 
 /* ---------- отрисовка ---------- */
 let view=(S.likes.length||S.history.length)?'foryou':'queue',openPl=null;
-const NAV=[['foryou','star','Для тебя'],['queue','home','Очередь'],['search','search','Поиск'],['likes','heart','Любимое'],['lists','lib','Плейлисты'],['history','clock','Недавнее'],['style','brush','Оформление']];
+const NAV=[['foryou','star','Для тебя'],['queue','home','Очередь'],['search','search','Поиск'],['likes','heart','Любимое'],['lists','lib','Плейлисты'],['history','clock','Недавнее'],['style','brush','Настройки']];
 function renderNav(){$('#nav').innerHTML=NAV.map(([v,i,t])=>`<button data-nav="${v}" aria-current="${view===v&&!(v==='lists'&&openPl)}">${I(i)}<span>${t}</span></button>`).join('')+
  (S.playlists.length?`<div class="sep"></div><div class="pls">${S.playlists.map(p=>`<button data-openpl="${esc(p.id)}" aria-current="${openPl===p.id}">${I('note')}<span>${esc(p.name)}</span></button>`).join('')}</div>`:'')}
 function rows(ids,ctx){if(!ids.length)return'';return`<ul class="list">${ids.map((id,i)=>{const t=tr(id);needMeta(id);const cur=S.queue[S.qi]===id&&(ctx!=='queue'||i===S.qi);const liked=S.likes.includes(id);
@@ -467,7 +512,7 @@ function render(){renderNav();const m=$('#main');let h='';
   empty('Вставь ссылку сверху','Подходят ссылки на видео, Shorts, YouTube Music и целые плейлисты. Можно сразу несколько ссылок через пробел.'))}
  else if(view==='search'){h=`<h1>Поиск</h1><form class="add" id="sf" style="margin:14px 0 12px"><input id="sq" type="search" placeholder="Артист, трек, альбом" value="${esc(lastQ)}" aria-label="Поиск"><button class="btn" type="submit">Найти</button></form>`+
   `<div class="chips" style="margin-bottom:16px">${[['videos','Клипы и видео'],['songs','Песни YouTube Music']].map(([v,t])=>`<button class="chip" data-smode="${v}" aria-pressed="${smode===v}">${t}</button>`).join('')}</div>`+
-  (!S.key&&!searching?keyCard():'')+(searching?'<p class="sub">Ищу…</p>':results.length?`<div class="hrow"><button class="btn ghost sm" data-do="playres">${I('play')}Слушать все результаты</button></div>`+rows(results,'search'):
+  (!S.key&&!gValid()&&!searching?keyCard():'')+(searching?'<p class="sub">Ищу…</p>':results.length?`<div class="hrow"><button class="btn ghost sm" data-do="playres">${I('play')}Слушать все результаты</button></div>`+rows(results,'search'):
   sfail?empty('Без ключа поиск сейчас не работает','Бесплатные зеркала YouTube сейчас не отвечают. Добавь ключ выше, это 5 минут, или вставь ссылку с YouTube.')+(lastQ?`<p style="margin-top:16px"><a class="btn ghost" href="https://www.youtube.com/results?search_query=${encodeURIComponent(lastQ)}" target="_blank" rel="noopener">Открыть «${esc(lastQ)}» на YouTube</a></p>`:''):
   lastQ?empty('Ничего не нашлось','Попробуй другие слова.'):`<h2>Что послушать</h2><div class="chips">${GENRES.map(g=>`<button class="chip" data-q="${esc(g)}">${esc(g)}</button>`).join('')}</div>`)}
  else if(view==='foryou'){const has=S.likes.length||S.history.length;buildRecs();
@@ -478,7 +523,7 @@ function render(){renderNav();const m=$('#main');let h='';
  else if(view==='likes'){h=`<h1>Любимое</h1><p class="sub">${S.likes.length} ${plural(S.likes.length,'трек','трека','треков')}</p>`+(S.likes.length?`<div class="hrow"><button class="btn sm" data-do="playlikes">${I('play')}Слушать</button><button class="btn ghost sm" data-do="shuflikes">${I('shuf')}Вперемешку</button></div>`+rows(S.likes,'likes'):empty('Тут будут лайкнутые треки','Жми на сердечко у любого трека.'))}
  else if(view==='lists'&&openPl){const p=S.playlists.find(x=>x.id===openPl);if(!p){openPl=null;return render()}
   h=`<h1>${esc(p.name)}</h1><p class="sub">${p.items.length} ${plural(p.items.length,'трек','трека','треков')}</p><div class="hrow">${p.items.length?`<button class="btn sm" data-do="playpl">${I('play')}Слушать</button><button class="btn ghost sm" data-do="shufpl">${I('shuf')}Вперемешку</button>`:''}<button class="btn ghost sm" data-do="addtopl">${I('plus')}Добавить ссылку</button><button class="btn ghost sm" data-do="renpl">Переименовать</button><button class="btn ghost sm" data-do="delpl">Удалить</button></div>`+(p.items.length?rows(p.items,'pl'):empty('Плейлист пустой','Добавь ссылку кнопкой выше или через меню «Ещё» у любого трека.'))}
- else if(view==='lists'){h=`<h1>Плейлисты</h1><p class="sub">Твои подборки хранятся в этом браузере</p><div class="hrow"><button class="btn sm" data-do="newpl">${I('plus')}Новый плейлист</button></div>`+(S.playlists.length?`<div class="grid">${S.playlists.map(p=>`<button class="card" data-openpl="${esc(p.id)}">${mosaic(p.items)}<span><b>${esc(p.name)}</b><small>${p.items.length} ${plural(p.items.length,'трек','трека','треков')}</small></span></button>`).join('')}</div>`:empty('Плейлистов пока нет','Создай первый или сохрани текущую очередь как плейлист.'))}
+ else if(view==='lists'){h=`<h1>Плейлисты</h1><p class="sub">Твои подборки хранятся в этом браузере</p><div class="hrow"><button class="btn sm" data-do="newpl">${I('plus')}Новый плейлист</button><button class="btn ghost sm" data-do="${S.gcid?'gimport':'gsetup'}">${I('lib')}${S.playlists.some(p=>p.yt)?'Обновить из YouTube':'Мои плейлисты с YouTube'}</button></div>`+(S.playlists.length?`<div class="grid">${S.playlists.map(p=>`<button class="card" data-openpl="${esc(p.id)}">${mosaic(p.items)}<span><b>${esc(p.name)}</b><small>${p.items.length} ${plural(p.items.length,'трек','трека','треков')}</small></span></button>`).join('')}</div>`:empty('Плейлистов пока нет','Создай первый или сохрани текущую очередь как плейлист.'))}
  else if(view==='history'){h=`<h1>Недавнее</h1><p class="sub">Последние 100 треков</p>`+(S.history.length?`<div class="hrow"><button class="btn ghost sm" data-do="clearh">${I('x')}Очистить историю</button></div>`+rows(S.history,'history'):empty('Истории пока нет','Тут появится всё, что ты слушал.'))}
  else if(view==='style')h=styleView();
  m.innerHTML=h;if(view==='style')bindStyle();paintUpNext()}
@@ -500,8 +545,8 @@ function paintModes(){document.querySelectorAll('[data-ctl=shuf]').forEach(b=>{b
 
 /* ---------- оформление ---------- */
 const opt=(name,cur,list)=>`<div class="chips" role="group">${list.map(([v,t])=>`<button class="chip" data-set="${name}" data-val="${v}" aria-pressed="${cur==v}">${t}</button>`).join('')}</div>`;
-function styleView(){const s=S.set;return`<h1>Оформление</h1><p class="sub">Всё сохраняется само и сразу видно</p>
-<div class="sets">
+function styleView(){const s=S.set;return`<h1>Настройки</h1><p class="sub">Всё сохраняется само и сразу видно</p>
+<div class="sets">${gCard()}
 <div class="set"><h3>Готовые темы</h3><div class="presets">${PRESETS.map(p=>`<button data-preset="${p.id}" aria-pressed="${s.preset===p.id}" style="background:${p.bg};color:${lum(p.bg)>.5?'#15131a':'#f4f2f7'}"><i style="background:linear-gradient(120deg,${p.bg2},${p.accent})"></i>${p.name}</button>`).join('')}</div>
 <div class="hrow" style="margin:0"><button class="btn ghost sm" data-do="randtheme">Случайная тема</button><button class="btn ghost sm" data-do="resettheme">Сбросить всё</button></div></div>
 <div class="set"><h3>Цвета</h3><label>Акцент<input type="color" id="c_accent" value="${s.accent}"></label><label>Фон<input type="color" id="c_bg" value="${s.bg}"></label><label>Второй цвет фона<input type="color" id="c_bg2" value="${s.bg2}"></label><small>Цвет текста подбирается сам под светлый или тёмный фон.</small></div>
@@ -668,7 +713,7 @@ document.addEventListener('click',async e=>{
   else if(act==='rm'||act==='up'||act==='down')rowAct(act,ctx,i);
   return}
  const d=t.dataset.do;if(!d)return;const p=S.playlists.find(x=>x.id===openPl);
- ({playall:()=>playAt(0),playres:()=>playFrom(results,results[0]),playrecs:()=>playFrom(recs,recs[0]),newrecs:()=>buildRecs(true),auto:()=>{S.auto=!S.auto;save();render()},clearq:()=>{S.queue=[];S.qi=-1;ready&&player.stopVideo();setPlaying(false);save();paintNow();render()},
+ ({gin:()=>{S.gcid=$('#gcid').value.trim();save();if(S.gcid)gImport(true);else toast('Сначала вставь Client ID')},gimport:()=>{const f=$('#gcid');if(f){S.gcid=f.value.trim();save()}gImport(false)},gout:gSignOut,gsetup:()=>{go('style');setTimeout(()=>$('#gcard')?.scrollIntoView({behavior:'smooth',block:'start'}),50)},playall:()=>playAt(0),playres:()=>playFrom(results,results[0]),playrecs:()=>playFrom(recs,recs[0]),newrecs:()=>buildRecs(true),auto:()=>{S.auto=!S.auto;save();render()},clearq:()=>{S.queue=[];S.qi=-1;ready&&player.stopVideo();setPlaying(false);save();paintNow();render()},
   savequeue:async()=>{const pl=await newPlaylist(S.queue);if(pl)render()},
   playlikes:()=>playFrom(S.likes,S.likes[0]),shuflikes:()=>{S.shuffle=true;paintModes();playFrom(S.likes,S.likes[Math.floor(Math.random()*S.likes.length)])},
   playpl:()=>playFrom(p.items,p.items[0]),shufpl:()=>{S.shuffle=true;paintModes();playFrom(p.items,p.items[Math.floor(Math.random()*p.items.length)])},
