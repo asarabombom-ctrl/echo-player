@@ -497,7 +497,7 @@ const GENRES=['Хиты 2026','Русский рэп','Фонк','Лоу-фай 
 /* ---------- отрисовка ---------- */
 let view=(S.likes.length||S.history.length)?'foryou':'queue',openPl=null;
 const NAV=[['foryou','star','Для тебя'],['queue','home','Очередь'],['search','search','Поиск'],['likes','heart','Любимое'],['lists','lib','Плейлисты'],['history','clock','Недавнее'],['style','brush','Настройки']];
-function renderNav(){$('#nav').innerHTML=NAV.map(([v,i,t])=>`<button data-nav="${v}" aria-current="${view===v&&!(v==='lists'&&openPl)}">${I(i)}<span>${t}</span></button>`).join('')+
+function renderNav(){$('#nav').innerHTML=NAV.map(([v,i,t])=>`<button data-nav="${v}" aria-label="${t}" aria-current="${view===v&&!(v==='lists'&&openPl)}">${I(i)}<span>${t}</span></button>`).join('')+
  (S.playlists.length?`<div class="sep"></div><div class="pls">${S.playlists.map(p=>`<button data-openpl="${esc(p.id)}" aria-current="${openPl===p.id}">${I('note')}<span>${esc(p.name)}</span></button>`).join('')}</div>`:'')}
 function rows(ids,ctx){if(!ids.length)return'';return`<ul class="list">${ids.map((id,i)=>{const t=tr(id);needMeta(id);const cur=S.queue[S.qi]===id&&(ctx!=='queue'||i===S.qi);const liked=S.likes.includes(id);
  const extra=ctx==='queue'||ctx==='pl'?`<button class="ib hv" data-act="up" aria-label="Выше">${I('up')}</button><button class="ib hv" data-act="down" aria-label="Ниже">${I('down')}</button><button class="ib hv" data-act="rm" aria-label="Убрать">${I('x')}</button>`:ctx==='history'?`<button class="ib hv" data-act="rm" aria-label="Убрать">${I('x')}</button>`:'';
